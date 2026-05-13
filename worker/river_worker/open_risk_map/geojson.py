@@ -1,8 +1,20 @@
 """
 GeoJSON generation utilities for Open-Risk-Map results.
 
+⚠️ SIMULATION GEOMETRY GENERATION ONLY
+
 This module provides functions to convert analysis results to GeoJSON format
 suitable for visualization and export.
+
+CRITICAL SIMULATION NOTES:
+- All coordinates are ALGORITHMICALLY GENERATED, not from real geographic data
+- No actual GIS integration or real-world referencing
+- Synthetic geometries for development and testing only
+- Not suitable for production mapping or GIS applications
+- No spatial accuracy or real-world alignment
+
+For production integration with real GIS data, see:
+/docs/OPEN_RISK_MAP_STATUS.md
 """
 
 import math
@@ -171,12 +183,13 @@ def generate_slurry_tanks_geojson(slurry_tanks: List[SlurryTank]) -> Dict[str, A
 
 def _generate_segment_geometry(segment: RiverSegment) -> Optional[List[List[float]]]:
     """
-    generate a linestring geometry for a river segment.
-    
-    For implementation purposes, generates a simplified linestring that
-    represents the river segment. In production, this would derive from
-    actual river network geometry data.
-    
+    Generate an algorithmic LineString geometry for a simulated river segment.
+
+    DEVELOPMENT SIMULATION NOTE:
+    - Coordinates are deterministically synthesized from segment identifiers
+    - Output is for UI/testing visualization only
+    - This is NOT derived from real GIS river geometry data
+
     Returns:
         GeoJSON LineString coordinates (list of [lon, lat] pairs) or None
     """

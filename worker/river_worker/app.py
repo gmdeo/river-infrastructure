@@ -1,6 +1,7 @@
 import os
 import time
 import json
+import logging
 from io import BytesIO
 from celery import Celery
 import psycopg2
@@ -8,7 +9,13 @@ from psycopg2.extras import Json
 from minio import Minio
 from minio.error import S3Error
 
-# Import Open-Risk-Map pipeline for real flood risk analysis
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+# Import Open-Risk-Map SIMULATION for development flood risk analysis
+# ⚠️ WARNING: This is a simplified development version with synthetic data
+# For production use, integrate with real Open-Risk-Map at /home/mm/river-models/Open-Risk-Map/
 try:
     from river_worker.open_risk_map import (
         run_risk_analysis,
@@ -21,6 +28,8 @@ try:
         generate_slurry_tanks_geojson,
     )
     OPEN_RISK_MAP_AVAILABLE = True
+    logger.info("Open-Risk-Map development simulation loaded")
+    logger.warning("⚠️  This is a simulation for development only - not suitable for production")
 except ImportError:
     # Fallback to synthetic results if module not available
     OPEN_RISK_MAP_AVAILABLE = False
@@ -184,14 +193,14 @@ def run_analysis(job_id: str):
         (
             "downloading",
             18,
-            "Downloading Open River Network…",
-            ["INFO: Downloaded Open River Network (14.2 MB)"],
+            "Simulating Open River Network ingest…",
+            ["INFO: Simulated Open River Network ingest complete"],
         ),
         (
             "delineating",
             38,
-            "Delineating subcatchments…",
-            ["INFO: Built directed river graph"],
+            "Simulating subcatchment delineation…",
+            ["INFO: Built synthetic directed river graph"],
         ),
         (
             "loads",
@@ -267,12 +276,12 @@ def run_analysis(job_id: str):
         # Simulate processing time
         time.sleep(0.1)
     
-    # Run actual analysis with Open-Risk-Map or fallback to synthetic
+    # Run development simulation analysis (or fallback to minimal synthetic payload)
     if use_open_risk_map:
-        log.append("INFO: Running Open-Risk-Map flood risk analysis model")
+        log.append("INFO: Running Open-Risk-Map development simulation pipeline")
         
         try:
-            # Run the real risk analysis pipeline
+            # Run the development simulation risk analysis pipeline
             start_time = time.time()
             
             summary, segments, point_sources, slurry_tanks = run_risk_analysis(
@@ -370,7 +379,7 @@ def run_analysis(job_id: str):
         "complete",
         100,
         "Analysis complete",
-        log + ([f"INFO: Open-Risk-Map model pipeline executed"] if use_open_risk_map else ["INFO: Done in 8.4s (synthetic)"]),
+        log + ([f"INFO: Open-Risk-Map development simulation pipeline executed"] if use_open_risk_map else ["INFO: Done in 8.4s (synthetic)"]),
         results,
         orientation=results.get("summary", {}).get("orientation") or "downstream",
         artifacts=artifacts,

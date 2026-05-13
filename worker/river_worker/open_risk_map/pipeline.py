@@ -1,8 +1,25 @@
 """
-Open-Risk-Map flood risk analysis pipeline implementation.
+Open-Risk-Map Development Simulation Pipeline
 
-This module provides the core analysis logic for flood risk assessment,
-implementing real hydrological computations instead of synthetic results.
+⚠️ DEVELOPMENT SIMULATION ONLY
+
+This module provides a SIMULATED PIPELINE that generates realistic synthetic
+flood risk analysis results for development and testing purposes.
+
+CRITICAL SIMULATION IMPLEMENTATION:
+- All data is synthetically generated, not from real sources
+- Manning's equation is simplified, not validated
+- Risk calculations use arbitrary parameters, not scientific validation
+- River networks are generated algorithmically, not from real geographic data
+
+For production integration with real Open-Risk-Map, see:
+/docs/OPEN_RISK_MAP_STATUS.md
+
+Key Limitations:
+- No real hydrological computations
+- No actual environmental data sources
+- No scientific validation of results
+- Not suitable for production use or decision making
 """
 
 import math
@@ -122,15 +139,23 @@ class RiskAnalysisPipeline:
         segments_config: Optional[List[Dict]] = None,
     ) -> None:
         """
-        Build the river network topology.
-        
-        For implementation purposes, generates a realistic river network with:
-        - Main channel segments
-        - Tributary branches
-        - Hierarchical structure
-        - Proper connectivity
-        
-        In production, this would derive from a real river network dataset.
+        Build the river network topology (SIMULATION).
+
+        SIMULATION IMPLEMENTATION - generates synthetic river network:
+        - Main channel segments (60% of total)
+        - Tributary branches (40% of total)
+        - Hierarchical structure with connectivity
+        - Realistic but not from real geographic data
+
+        PRODUCTION REQUIREMENT - In production, this would derive from:
+        - Open River Network dataset (real river topology)
+        - GIS processing of actual river geometry
+        - Real geographic coordinates and elevation data
+
+        LIMITATIONS:
+        - No actual river alignment or routing
+        - No real watershed boundaries
+        - No GIS integration with real geographic data
         """
         # Estimate number of segments based on catchment area
         # Rule of thumb: ~1 segment per 100 ha
@@ -207,16 +232,31 @@ class RiskAnalysisPipeline:
     
     def _compute_flow_model(self, catchment_area_ha: float) -> float:
         """
-        Compute flows using Manning's equation and empirical relationships.
-        
-        Manning's equation: Q = (1/n) * A * R^(2/3) * S^(1/2)
-        
-        Simplified for our implementation:
-        - Estimate drainage area for each segment
-        - Use empirical flow-area relationship
-        - Account for slope
-        
-        Returns R² quality metric for the model.
+        Compute flows using SIMPLIFIED Manning's equation (SIMULATION).
+
+        SIMULATION IMPLEMENTATION - NOT PRODUCTION GRADE:
+        - Uses simplified empirical relationships
+        - Estimates drainage area for each segment
+        - Applies slope and roughness adjustments arbitrarily
+        - Adds noise for "realism" (not scientific uncertainty)
+
+        SIMPLIFIED Manning's equation approximation:
+        Q ≈ (1/n) * A * R^(2/3) * S^(1/2) with empirical simplifications
+
+        PRODUCTION REQUIREMENT - Real Open-Risk-Map uses:
+        - Exact Manning's equation with validated parameters
+        - Real cross-sectional area and hydraulic radius
+        - Actual field-measured slope and channel geometry
+        - Validated against observed flow data
+
+        LIMITATIONS:
+        - Cross-sectional area (A) and hydraulic radius (R) not calculated
+        - Channel geometry assumptions are arbitrary
+        - Roughness coefficient (n) is not field-validated
+        - No calibration against observed data
+        - Quality metric is empirically approximated, not measured
+
+        Returns R² quality metric (SIMULATED, not measured from data).
         """
         # Empirical quality based on data availability and network complexity
         # Higher quality for larger catchments with dense monitoring
@@ -586,18 +626,44 @@ def run_risk_analysis(
     config: Optional[PipelineConfig] = None,
 ) -> Tuple[RiskSummary, List[RiverSegment], List[PointSource], List[SlurryTank]]:
     """
-    Main entry point for running Open-Risk-Map flood risk analysis.
-    
-    This function provides a simple interface to the analysis pipeline,
-    suitable for integration with the Celery worker.
-    
+    Main entry point for running SIMULATED Open-Risk-Map analysis.
+
+    ⚠️ DEVELOPMENT SIMULATION ONLY - NOT SUITABLE FOR PRODUCTION USE
+
+    This function generates synthetic flood risk analysis results using
+    simplified models and assumed parameters. Results are for development
+    and testing purposes only.
+
+    SIMULATION OUTPUTS:
+    - RiverSegments: Synthetically generated network topology
+    - RiskScores: Calculated using arbitrary weightings (40%, 25%, 15%, 10%, 10%)
+    - PointSources: Statistically distributed synthetic sources
+    - SlurryTanks: Confidence-based detection modeling (not real imagery)
+    - FlowRates: Simplified Manning's approximations (not validated)
+
+    PRODUCTION DATA REQUIREMENTS:
+    For production use, integrate with real Open-Risk-Map which provides:
+    - Real river network data from Open River Network
+    - Validated hydrological computations
+    - Actual point source data from Environment Agency
+    - Real satellite imagery analysis for tank detection
+    - Scientifically validated risk calculations
+
     Args:
         catchment: Catchment name (e.g., "River Nadder & Wylye")
         catchment_id: Catchment identifier for database lookup
-        config: Optional pipeline configuration
-        
+        config: Optional pipeline configuration (uses defaults if not provided)
+
     Returns:
-        Tuple of (summary, segments, point_sources, slurry_tanks)
+        Tuple of (summary, segments, point_sources, slurry_tanks) - all synthetic data
+
+    WARNING: Never use these results for:
+    - Environmental monitoring or assessment
+    - Regulatory compliance or reporting
+    - Public health decision making
+    - Any application with real-world impact
+
+    See /docs/OPEN_RISK_MAP_STATUS.md for complete upgrade path.
     """
     # Create pipeline instance
     pipeline = RiskAnalysisPipeline(config)

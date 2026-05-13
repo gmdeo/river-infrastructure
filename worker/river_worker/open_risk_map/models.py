@@ -1,8 +1,20 @@
 """
 Data models for Open-Risk-Map flood risk analysis results.
 
+⚠️ SIMULATION DEVELOPMENT MODELS ONLY
+
 These models represent the output format expected by the River Intelligence API,
 matching the database schema and API contract.
+
+CRITICAL SIMULATION NOTES:
+- These are placeholder data structures for development
+- All data generated is synthetic, not from real sources
+- No scientific validation or field measurements
+- Not suitable for production use or decision making
+- Coordinates are algorithmically generated, not real geographic data
+
+For production integration with real Open-Risk-Map, see:
+/docs/OPEN_RISK_MAP_STATUS.md
 """
 
 from typing import List, Optional, Any
