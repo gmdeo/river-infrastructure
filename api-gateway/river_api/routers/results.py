@@ -11,4 +11,9 @@ async def get_results(job_id: str):
         raise HTTPException(status_code=404, detail="job not found")
     if data["status"] != "complete" or data["results"] is None:
         raise HTTPException(status_code=409, detail="results not ready")
-    return {"job_id": data["job_id"], "results": data["results"]}
+    
+    return {
+        "job_id": data["job_id"], 
+        "results": data["results"],
+        "artifacts": data.get("artifacts")  # Include artifacts with URLs
+    }

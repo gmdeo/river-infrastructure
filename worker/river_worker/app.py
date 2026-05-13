@@ -30,13 +30,13 @@ def _db_conn():
     )
 
 
-def _update_job(job_id: str, status: str, progress: int, message: str, log: list, results=None):
+def _update_job(job_id: str, status: str, progress: int, message: str, log: list, results=None, orientation=None, artifacts=None):
     with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """
                 UPDATE analysis_jobs
-                SET status=%s, progress=%s, message=%s, log=%s, results=%s,
+                SET status=%s, progress=%s, message=%s, log=%s, results=%s, orientation=%s, artifacts=%s,
                     completed_at=CASE WHEN %s='complete' THEN NOW() ELSE completed_at END
                 WHERE id=%s
                 """,
@@ -46,6 +46,8 @@ def _update_job(job_id: str, status: str, progress: int, message: str, log: list
                     message,
                     Json(log),
                     Json(results) if results is not None else None,
+                    orientation,
+                    Json(artifacts) if artifacts is not None else None,
                     status,
                     job_id,
                 ),
@@ -146,13 +148,19 @@ def run_analysis(job_id: str):
 
     for status, progress, message, new_logs in stages:
         log.extend(new_logs)
-        _update_job(job_id, status, progress, message, log)
+        # Set orientation during delineating stage
+        if status == "delineating":
+            orientation = "downstream"  # In real implementation, this would be derived from the river graph
+            _update_job(job_id, status, progress, message, log, orientation=orientation)
+        else:
+            _update_job(job_id, status, progress, message, log)
         time.sleep(0.1)
 
     results = _synthetic_results()
 
     # Attempt to write artifacts to MinIO (best-effort)
     minio_disabled = os.getenv("MINIO_DISABLED", "false").lower() == "true"
+    artifacts = None
     if not minio_disabled:
         try:
             client = _minio_client()
@@ -162,7 +170,8 @@ def run_analysis(job_id: str):
             summary_key = f"jobs/{job_id}/summary.json"
             _put_json(client, bucket, geojson_key, _synthetic_geojson())
             _put_json(client, bucket, summary_key, results["summary"])
-            results["artifacts"] = {
+            # Store artifacts separately from results
+            artifacts = {
                 "bucket": bucket,
                 "risk_map_geojson": geojson_key,
                 "summary_json": summary_key,
@@ -178,5 +187,7 @@ def run_analysis(job_id: str):
         "Analysis complete",
         log + ["INFO: Done in 8.4s (synthetic)"],
         results,
+        orientation="downstream",  # Preserve orientation from delineation
+        artifacts=artifacts,
     )
     return {"job_id": job_id, "status": "complete"}

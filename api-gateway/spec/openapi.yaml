@@ -402,6 +402,8 @@ paths:
                     progress: 5
                     message: "Waiting to start..."
                     log: []
+                    orientation: null
+                    artifacts: {}
                 running:
                   value:
                     job_id: 123e4567-e89b-12d3-a456-426614174000
@@ -412,6 +414,8 @@ paths:
                       - "INFO: Downloaded Open River Network (14.2 MB)"
                       - "INFO: Loaded EA catchment boundary GB108043013650"
                       - "INFO: Built directed river graph (145 nodes, 144 edges)"
+                    orientation: null
+                    artifacts: {}
                 complete:
                   value:
                     job_id: 123e4567-e89b-12d3-a456-426614174000
@@ -425,6 +429,10 @@ paths:
                       - "INFO: CROME 2023 land cover clipped (15,600 ha)"
                       - "INFO: Detected 3 candidate tanks (>0.75 confidence)"
                       - "INFO: Done in 8.4s"
+                    orientation: downstream
+                    artifacts:
+                      geojson: https://storage.example.com/results/123e4567-e89b-12d3-a456-426614174000/segments.geojson
+                      risk_map: https://storage.example.com/results/123e4567-e89b-12d3-a456-426614174000/risk_map.json
                 failed:
                   value:
                     job_id: 123e4567-e89b-12d3-a456-426614000
@@ -434,6 +442,8 @@ paths:
                     log:
                       - "INFO: Downloading Open River Network..."
                       - "ERROR: Timeout waiting for data"
+                    orientation: null
+                    artifacts: {}
         '404':
           description: Job not found
           content:
@@ -779,6 +789,26 @@ components:
           example:
             - "INFO: Downloaded Open River Network (14.2 MB)"
             - "INFO: Loaded EA catchment boundary GB108043013650"
+        orientation:
+          type: string
+          nullable: true
+          description: River flow orientation information for created segments
+          example: downstream
+        artifacts:
+          type: object
+          nullable: true
+          description: Artifact metadata stored in object storage with bucket and keys for output files
+          additionalProperties: true
+          properties:
+            geojson:
+              type: string
+              description: URL to GeoJSON output file
+            risk_map:
+              type: string
+              description: URL to risk map output file
+          example:
+            geojson: https://storage.example.com/results/job123/segments.geojson
+            risk_map: https://storage.example.com/results/job123/risk_map.json
       required:
         - job_id
         - status
