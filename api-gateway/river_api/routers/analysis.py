@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
-from typing import List, Any
+from typing import List, Any, Optional, Dict
 from ..services import jobs
 from ..services.celery_client import enqueue_analysis
 
@@ -32,6 +32,8 @@ class JobStatus(BaseModel):
     progress: int
     message: str
     log: List[str]
+    orientation: Optional[str] = None
+    artifacts: Optional[Dict[str, Any]] = None
 
 @router.get("/{job_id}/status", response_model=JobStatus)
 async def get_status(job_id: str):
