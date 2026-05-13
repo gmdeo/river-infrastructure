@@ -39,6 +39,8 @@ class PipelineConfig:
     include_point_sources: bool = True
     include_slurry_tanks: bool = True
     include_flow_model: bool = True
+    include_ecoli_model: bool = True
+    include_hydraulic_factors: bool = True
     
     # Risk thresholds
     low_risk_threshold: float = 50.0
@@ -510,13 +512,17 @@ class RiskAnalysisPipeline:
             
             # Hydraulic factors
             # Steeper slope = faster flow = potentially higher risk during events
-            slope_factor = (segment.slope_mperm / 50.0) * 10.0
-            
-            # Lower base flow = higher concentration = higher risk
-            if segment.mean_flow_m3s > 0:
-                concentration_factor = 1.0 / (1.0 + segment.mean_flow_m3s) * 30.0
+            if self.config.include_hydraulic_factors:
+                slope_factor = (segment.slope_mperm / 50.0) * 10.0
+                
+                # Lower base flow = higher concentration = higher risk
+                if segment.mean_flow_m3s > 0:
+                    concentration_factor = 1.0 / (1.0 + segment.mean_flow_m3s) * 30.0
+                else:
+                    concentration_factor = 30.0
             else:
-                concentration_factor = 30.0
+                slope_factor = 0.0
+                concentration_factor = 0.0
             
             # Combine factors (weighted sum)
             total_risk = (
@@ -545,13 +551,16 @@ class RiskAnalysisPipeline:
             
             # Estimate E. coli concentrations (simplified)
             # Higher risk = higher concentrations
-            segment.ecoli_gm_coliforms = max(
-                0.0,
-                random.lognormvariate(
-                    math.log(1e4 + segment.risk_percent * 1e3),
-                    0.8,
+            if self.config.include_ecoli_model:
+                segment.ecoli_gm_coliforms = max(
+                    0.0,
+                    random.lognormvariate(
+                        math.log(1e4 + segment.risk_percent * 1e3),
+                        0.8,
+                    )
                 )
-            )
+            else:
+                segment.ecoli_gm_coliforms = None
     
     def _generate_summary(
         self,
@@ -584,23 +593,26 @@ class RiskAnalysisPipeline:
         # Based on typical UK water quality standards
         # High concentrations (>100k CFU) = Poor grade (E)
         # Low concentrations (<1k CFU) = Good/Excellent grade (A/B)
-        avg_ecoli = (
-            sum(s.ecoli_gm_coliforms for s in self.river_network) /
-            len(self.river_network)
-            if self.river_network
-            else 1e4
-        )
-        
-        if avg_ecoli < 1e3:
-            ecoli_grade = "A"
-        elif avg_ecoli < 1e4:
-            ecoli_grade = "B"
-        elif avg_ecoli < 1e5:
-            ecoli_grade = "C"
-        elif avg_ecoli < 1e6:
-            ecoli_grade = "D"
+        if not self.config.include_ecoli_model:
+            ecoli_grade = "NA"
         else:
-            ecoli_grade = "E"
+            avg_ecoli = (
+                sum((s.ecoli_gm_coliforms or 0.0) for s in self.river_network) /
+                len(self.river_network)
+                if self.river_network
+                else 1e4
+            )
+            
+            if avg_ecoli < 1e3:
+                ecoli_grade = "A"
+            elif avg_ecoli < 1e4:
+                ecoli_grade = "B"
+            elif avg_ecoli < 1e5:
+                ecoli_grade = "C"
+            elif avg_ecoli < 1e6:
+                ecoli_grade = "D"
+            else:
+                ecoli_grade = "E"
         
         # Flow model quality
         flow_model_r2 = self.flow_model_quality if self.config.include_flow_model else 0.0

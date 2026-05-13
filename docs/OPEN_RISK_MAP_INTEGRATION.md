@@ -71,11 +71,58 @@ The simulation pipeline accepts configuration via the job `config` parameter:
   "includePointSources": true,
   "includeSlurryTanks": true,
   "includeFlowModel": true,
+  "includeEcoliModel": true,
+  "includeHydraulicFactors": true,
   "lowRiskThreshold": 50.0,
   "moderateRiskThreshold": 100.0,
   "highRiskThreshold": 150.0,
   "slurryDetectionConfidence": 0.75,
   "randomSeed": null
+}
+```
+
+Worker model-combination behavior:
+- Worker derives pipeline toggles from BOTH `analysis_jobs.models` and `config`.
+- Model names are case-insensitive and hyphen/underscore tolerant.
+- Supported model names:
+  - risk-map (backward-compatible umbrella alias: enables all modules)
+  - flow / flow-model
+  - ecoli / e-coli / ecoli-model
+  - point-sources / point_sources / point-source-model
+  - slurry / slurry-tanks / tank-detection
+  - hydraulic / hydraulic-model
+- If `models` is empty, malformed, or contains only unknown names: worker uses backward-compatible config/default behavior.
+- If `models` is non-empty with recognized names: model modules are opt-in from `models` (still respecting config booleans if explicitly disabled).
+- Dependency rule: enabling hydraulic model also enables flow model.
+
+Combination examples:
+
+```json
+{
+  "models": ["flow", "ecoli"],
+  "config": {
+    "randomSeed": 42
+  }
+}
+```
+
+```json
+{
+  "models": ["point-sources", "slurry"],
+  "config": {
+    "includeFlowModel": false,
+    "includeHydraulicFactors": false,
+    "randomSeed": 42
+  }
+}
+```
+
+```json
+{
+  "models": ["flow", "hydraulic", "point-sources", "slurry", "ecoli"],
+  "config": {
+    "randomSeed": 42
+  }
 }
 ```
 

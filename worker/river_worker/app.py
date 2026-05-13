@@ -164,26 +164,120 @@ def ping():
     return "pong"
 
 
-def _parse_pipeline_config(config: dict) -> PipelineConfig:
+def _normalize_model_name(model_name: str) -> str:
+    """Normalize model names for case-insensitive, hyphen/underscore-tolerant matching."""
+    if not isinstance(model_name, str):
+        return ""
+    return model_name.strip().lower().replace("-", "_").replace(" ", "_")
+
+
+def _model_opt_in_toggles(models) -> dict | None:
     """
-    Parse and validate pipeline configuration from job config.
-    
-    Creates a PipelineConfig object with settings from the job config,
-    falling back to defaults where not specified.
+    Parse analysis_jobs.models into include_* toggles.
+
+    Returns None for empty/malformed/unrecognized model lists so the worker
+    preserves backward-compatible behavior using config defaults/booleans.
     """
-    # Extract configuration parameters with defaults
-    pipeline_config = PipelineConfig(
-        include_point_sources=config.get("includePointSources", True),
-        include_slurry_tanks=config.get("includeSlurryTanks", True),
-        include_flow_model=config.get("includeFlowModel", True),
+    if not models:
+        return None
+
+    if not isinstance(models, (list, tuple, set)):
+        return None
+
+    normalized_models = [
+        _normalize_model_name(model_name)
+        for model_name in models
+        if isinstance(model_name, str)
+    ]
+    if not normalized_models:
+        return None
+
+    # Backward-compat umbrella alias used by existing clients.
+    if any(name in {"risk_map", "riskmap"} for name in normalized_models):
+        return {
+            "include_flow_model": True,
+            "include_ecoli_model": True,
+            "include_point_sources": True,
+            "include_slurry_tanks": True,
+            "include_hydraulic_factors": True,
+        }
+
+    toggles = {
+        "include_flow_model": False,
+        "include_ecoli_model": False,
+        "include_point_sources": False,
+        "include_slurry_tanks": False,
+        "include_hydraulic_factors": False,
+    }
+
+    model_map = {
+        "flow": "include_flow_model",
+        "flow_model": "include_flow_model",
+        "ecoli": "include_ecoli_model",
+        "e_coli": "include_ecoli_model",
+        "ecoli_model": "include_ecoli_model",
+        "point_sources": "include_point_sources",
+        "point_source_model": "include_point_sources",
+        "slurry": "include_slurry_tanks",
+        "slurry_tanks": "include_slurry_tanks",
+        "tank_detection": "include_slurry_tanks",
+        "hydraulic": "include_hydraulic_factors",
+        "hydraulic_model": "include_hydraulic_factors",
+    }
+
+    recognized_any = False
+    for normalized in normalized_models:
+        toggle_name = model_map.get(normalized)
+        if toggle_name:
+            toggles[toggle_name] = True
+            recognized_any = True
+
+    if not recognized_any:
+        return None
+
+    # Hydraulic factors depend on having flow available.
+    if toggles["include_hydraulic_factors"]:
+        toggles["include_flow_model"] = True
+
+    return toggles
+
+
+def _parse_pipeline_config(config: dict | None, models=None) -> PipelineConfig:
+    """
+    Parse pipeline configuration from BOTH job config and models list.
+
+    Backward compatibility:
+    - Empty/missing models list: keep existing config/default behavior.
+    - Non-empty models list: treat models as opt-in module selection.
+    """
+    config = config or {}
+
+    include_point_sources = config.get("includePointSources", True)
+    include_slurry_tanks = config.get("includeSlurryTanks", True)
+    include_flow_model = config.get("includeFlowModel", True)
+    include_ecoli_model = config.get("includeEcoliModel", True)
+    include_hydraulic_factors = config.get("includeHydraulicFactors", True)
+
+    model_toggles = _model_opt_in_toggles(models)
+    if model_toggles is not None:
+        include_point_sources = model_toggles["include_point_sources"] and include_point_sources
+        include_slurry_tanks = model_toggles["include_slurry_tanks"] and include_slurry_tanks
+        include_flow_model = model_toggles["include_flow_model"] and include_flow_model
+        include_ecoli_model = model_toggles["include_ecoli_model"] and include_ecoli_model
+        include_hydraulic_factors = model_toggles["include_hydraulic_factors"] and include_hydraulic_factors
+
+    return PipelineConfig(
+        include_point_sources=include_point_sources,
+        include_slurry_tanks=include_slurry_tanks,
+        include_flow_model=include_flow_model,
+        include_ecoli_model=include_ecoli_model,
+        include_hydraulic_factors=include_hydraulic_factors,
         low_risk_threshold=config.get("lowRiskThreshold", 50.0),
         moderate_risk_threshold=config.get("moderateRiskThreshold", 100.0),
         high_risk_threshold=config.get("highRiskThreshold", 150.0),
         slurry_detection_confidence=config.get("slurryDetectionConfidence", 0.75),
         random_seed=config.get("randomSeed"),  # None = random
     )
-    
-    return pipeline_config
 
 
 @celery_app.task(name="river_worker.run_analysis")
@@ -244,8 +338,34 @@ def run_analysis(job_id: str):
     # Determine whether to use Open-Risk-Map or synthetic results
     use_open_risk_map = OPEN_RISK_MAP_AVAILABLE and os.getenv("USE_OPEN_RISK_MAP", "true").lower() == "true"
     
-    # Parse pipeline configuration
-    pipeline_config = _parse_pipeline_config(job_config) if use_open_risk_map else None
+    # Parse pipeline configuration (from BOTH models list and config)
+    pipeline_config = _parse_pipeline_config(job_config, models=models) if use_open_risk_map else None
+
+    if pipeline_config:
+        enabled_modules = []
+        disabled_modules = []
+        module_flags = {
+            "flow": pipeline_config.include_flow_model,
+            "ecoli": pipeline_config.include_ecoli_model,
+            "point-sources": pipeline_config.include_point_sources,
+            "slurry-tanks": pipeline_config.include_slurry_tanks,
+            "hydraulic": pipeline_config.include_hydraulic_factors,
+        }
+        for module_name, is_enabled in module_flags.items():
+            if is_enabled:
+                enabled_modules.append(module_name)
+            else:
+                disabled_modules.append(module_name)
+
+        requested_models = models if isinstance(models, list) else []
+        if requested_models:
+            log.append(f"INFO: Requested models from job: {requested_models}")
+        log.append(
+            "INFO: Enabled modules: " + (", ".join(enabled_modules) if enabled_modules else "none")
+        )
+        log.append(
+            "INFO: Disabled modules: " + (", ".join(disabled_modules) if disabled_modules else "none")
+        )
     
     # Set random seed if specified (for reproducibility)
     if pipeline_config and pipeline_config.random_seed is not None:
@@ -261,7 +381,7 @@ def run_analysis(job_id: str):
             # Will be updated after flow model runs
             pass
         elif status == "detection":
-            # Will be updated after detection模型 runs
+            # Will be updated after detection model runs
             pass
         else:
             log.append(f"INFO: {status} stage in progress")
