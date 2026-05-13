@@ -221,6 +221,8 @@ def _model_opt_in_toggles(models) -> dict | None:
         "slurry": "include_slurry_tanks",
         "slurry_tanks": "include_slurry_tanks",
         "tank_detection": "include_slurry_tanks",
+        # OpenAPI examples/documentation alias support
+        "detection": "include_slurry_tanks",
         "hydraulic": "include_hydraulic_factors",
         "hydraulic_model": "include_hydraulic_factors",
     }
