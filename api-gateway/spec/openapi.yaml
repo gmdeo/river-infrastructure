@@ -62,7 +62,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
-                detail: "Failed to connect to database"
+                value:
+                  detail: "Failed to connect to database"
 
   /catchments:
     get:
@@ -153,6 +154,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                value:
+                  detail: "Internal server error"
 
   /catchments/{catchment_id}:
     get:
@@ -198,7 +202,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
-                detail: "Catchment not found"
+                value:
+                  detail: "Catchment not found"
         '500':
           description: Internal server error
           content:
@@ -295,6 +300,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                value:
+                  detail: "Internal server error"
 
   /analysis/start:
     post:
@@ -433,13 +441,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
-                detail: "job not found"
+                value:
+                  detail: "Job not found"
         '500':
           description: Internal server error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                value:
+                  detail: "Internal server error"
 
   /analysis/{job_id}/results:
     get:
@@ -491,22 +503,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
-                detail: "job not found"
+                value:
+                  detail: "Job not found"
         '409':
           description: Results not ready
-          description: Job is not complete yet
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
-                detail: "results not ready"
+                value:
+                  detail: "Results not ready"
         '500':
           description: Internal server error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                value:
+                  detail: "Internal server error"
 
 components:
   schemas:
@@ -640,7 +656,7 @@ components:
         - Queued
         - Downloading
         - Delineating
-        - LoadCalculation
+        - Loads
         - Detection
         - Exporting
         - Complete
