@@ -22,7 +22,12 @@ async def list_analysis_jobs(
 
 @router.post("/start")
 async def start_analysis(payload: StartAnalysisInput):
-    job_id = await jobs.create_job(payload.catchment_id, payload.models, payload.config)
+    job_id = await jobs.create_job(
+        payload.catchment_id,
+        payload.models,
+        payload.config,
+        catchment_url=payload.catchment_url,
+    )
     enqueue_analysis(job_id)
     return {"job_id": job_id}
 

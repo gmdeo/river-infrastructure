@@ -6,6 +6,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE TABLE IF NOT EXISTS analysis_jobs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     catchment_id TEXT NOT NULL,
+    catchment_url TEXT,
     status TEXT NOT NULL DEFAULT 'queued',
     progress INT NOT NULL DEFAULT 0,
     models JSONB NOT NULL DEFAULT '[]',
@@ -44,6 +45,7 @@ CREATE TABLE IF NOT EXISTS model_results (
 -- Create indexes
 CREATE INDEX idx_jobs_status ON analysis_jobs(status);
 CREATE INDEX idx_jobs_catchment ON analysis_jobs(catchment_id);
+CREATE INDEX idx_jobs_catchment_url ON analysis_jobs(catchment_url);
 CREATE INDEX idx_results_job ON model_results(job_id);
 CREATE INDEX idx_results_model ON model_results(model_type);
 

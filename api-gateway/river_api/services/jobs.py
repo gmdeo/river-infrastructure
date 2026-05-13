@@ -1,7 +1,12 @@
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from .db import AsyncSessionLocal
 import json
 import os
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def _get_minio_public_url(bucket: str, key: str) -> str:
@@ -26,36 +31,66 @@ def _get_minio_public_url(bucket: str, key: str) -> str:
     return f"{protocol}://{endpoint}/{bucket}/{key}"
 
 
-async def create_job(catchment_id: str, models: list[str], config: dict) -> str:
+async def create_job(
+    catchment_id: str,
+    models: list[str],
+    config: dict,
+    catchment_url: str | None = None,
+) -> str:
     """Create a new analysis job.
-    
+
     Args:
         catchment_id: The catchment identifier
         models: List of model names to run
         config: Configuration dictionary for the analysis
-        
+        catchment_url: Optional custom catchment geometry source URL
+
     Returns:
         The unique job identifier
     """
-    query = text(
+    query_with_url = text(
+        """
+        INSERT INTO analysis_jobs (catchment_id, catchment_url, status, progress, models, config)
+        VALUES (:catchment_id, :catchment_url, 'queued', 0, :models, :config)
+        RETURNING id
+        """
+    )
+    query_legacy = text(
         """
         INSERT INTO analysis_jobs (catchment_id, status, progress, models, config)
         VALUES (:catchment_id, 'queued', 0, :models, :config)
         RETURNING id
         """
     )
+
+    params = {
+        "catchment_id": catchment_id,
+        "catchment_url": catchment_url,
+        "models": json.dumps(models),
+        "config": json.dumps(config),
+    }
+
     async with AsyncSessionLocal() as session:
-        result = await session.execute(
-            query,
-            {
+        try:
+            result = await session.execute(query_with_url, params)
+            await session.commit()
+            return str(result.scalar_one())
+        except SQLAlchemyError as exc:
+            # Backward-compat path for environments where catchment_url migration
+            # has not yet been applied.
+            await session.rollback()
+            logger.warning(
+                "create_job fallback to legacy insert without catchment_url: %s",
+                exc,
+            )
+            legacy_params = {
                 "catchment_id": catchment_id,
                 "models": json.dumps(models),
                 "config": json.dumps(config),
-            },
-        )
-        await session.commit()
-        job_id = str(result.scalar_one())
-        return job_id
+            }
+            result = await session.execute(query_legacy, legacy_params)
+            await session.commit()
+            return str(result.scalar_one())
 
 
 async def list_jobs(page: int = 1, limit: int = 50, offset: int | None = None) -> dict:

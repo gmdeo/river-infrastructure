@@ -70,7 +70,12 @@ def test_health_ready_contract_db_down(monkeypatch):
 
 
 def test_rate_limit_forced_on_analysis_start(monkeypatch):
-    async def fake_create_job(catchment_id: str, models: list[str], config: dict) -> str:
+    async def fake_create_job(
+        catchment_id: str,
+        models: list[str],
+        config: dict,
+        catchment_url: str | None = None,
+    ) -> str:
         return "job-1"
 
     monkeypatch.setattr(analysis_router.jobs, "create_job", fake_create_job)
@@ -96,7 +101,12 @@ def test_rate_limit_forced_on_analysis_start(monkeypatch):
 
 
 def test_rate_limiter_disabled_for_analysis_start(monkeypatch):
-    async def fake_create_job(catchment_id: str, models: list[str], config: dict) -> str:
+    async def fake_create_job(
+        catchment_id: str,
+        models: list[str],
+        config: dict,
+        catchment_url: str | None = None,
+    ) -> str:
         return "job-1"
 
     monkeypatch.setattr(analysis_router.jobs, "create_job", fake_create_job)
